@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Vaccination Tracker — ZenVita{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-syringe"></i> Vaccination</div>
+  <h1 data-en="Vaccination Tracker" data-hi="टीकाकरण ट्रैकर">Vaccination Tracker</h1>
+  <p data-en="Track your vaccinations and get reminders for upcoming doses"
+     data-hi="अपने टीकाकरण को ट्रैक करें और आगामी खुराक के लिए अनुस्मारक प्राप्त करें">
+     Track your vaccinations and get reminders for upcoming doses</p>
+</div>
+
+<div class="grid-2">
+  <!-- Add Vaccination -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Add Vaccination</span>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Vaccine Name</label>
+      <select id="vaccineName" class="form-control" onchange="updateSuggestion()">
+        <option value="">Select or type below</option>
+        <optgroup label="Childhood Vaccines">
+          <option>BCG (Tuberculosis)</option>
+          <option>OPV (Polio)</option>
+          <option>DPT (Diphtheria, Pertussis, Tetanus)</option>
+          <option>Hepatitis B</option>
+          <option>MMR (Measles, Mumps, Rubella)</option>
+          <option>Varicella (Chickenpox)</option>
+        </optgroup>
+        <optgroup label="Adult Vaccines">
+          <option>Influenza (Flu)</option>
+          <option>Pneumococcal</option>
+          <option>Hepatitis A</option>
+          <option>Tdap (Tetanus Booster)</option>
+          <option>COVID-19</option>
+          <option>HPV</option>
+          <option>Meningococcal</option>
+          <option>Typhoid</option>
+        </optgroup>
+        <optgroup label="Travel Vaccines">
+          <option>Yellow Fever</option>
+          <option>Japanese Encephalitis</option>
+          <option>Rabies</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Custom Name (if not listed)</label>
+      <input type="text" id="customVaccineName" class="form-control" placeholder="Enter vaccine name">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date Taken</label>
+        <input type="date" id="dateTaken" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Next Due Date</label>
+        <input type="date" id="nextDue" class="form-control">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Status</label>
+      <div style="display:flex;gap:8px">
+        {% for val, label, color in [('completed','Completed','var(--green)'),('pending','Pending','var(--amber)'),('overdue','Overdue','var(--red)')] %}
+        <label style="cursor:pointer;flex:1">
+          <input type="radio" name="vstatus" value="{{ val }}" {% if val == 'completed' %}checked{% endif %} style="display:none" class="status-radio">
+          <div class="status-opt" data-val="{{ val }}" 
+               style="text-align:center;padding:10px;border-radius:10px;border:2px solid var(--border);font-size:13px;font-weight:600;color:var(--text2);transition:all 0.2s;cursor:pointer"
+               onclick="selectStatus('{{ val }}')">
+            {{ label }}
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div id="suggestionBox" class="mt-2" style="display:none;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:12px;font-size:13px;color:var(--text2)"></div>
+    <button class="btn btn-primary btn-full mt-2" onclick="addVaccination()">
+      <i class="fa-solid fa-syringe"></i> Add Vaccination Record
+    </button>
+  </div>
+
+  <!-- Vaccination List -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Your Records</span>
+        <span class="badge badge-info" id="vaxCount">{{ vaccinations | length }} records</span>
+      </div>
+      <div id="vaxList">
+        {% if vaccinations %}
+          {% for v in vaccinations %}
+          <div class="vaccine-item" id="vax-{{ v.id }}">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="vaccine-dot" style="background: {% if v.status == 'completed' %}var(--green){% elif v.status == 'pending' %}var(--amber){% else %}var(--red){% endif %}"></div>
+              <div>
+                <div style="font-weight:700; font-size:14px">{{ v.vaccine_name }}</div>
+                <div class="text-xs text-muted">Taken: {{ v.date_taken.strftime('%d %b %Y') }}</div>
+                {% if v.next_due %}
+                <div class="text-xs" style="color: {% if v.next_due < today %}var(--red){% else %}var(--amber){% endif %}">
+                  Next due: {{ v.next_due.strftime('%d %b %Y') }}
+                  {% if v.next_due < today %} ⚠ Overdue{% endif %}
+                </div>
+                {% endif %}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="badge {% if v.status == 'completed' %}badge-low{% elif v.status == 'pending' %}badge-moderate{% else %}badge-high{% endif %}">
+                {{ v.status | capitalize }}
+              </span>
+              <button onclick="deleteVax((( v.id )))" class="btn btn-danger btn-sm" style="padding:6px 10px">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="text-align:center;padding:40px;color:var(--text3)" id="emptyState">
+            <i class="fa-solid fa-syringe" style="font-size:40px;display:block;margin-bottom:12px;opacity:0.4"></i>
+            No vaccination records yet.<br>Add your first record above.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recommended Schedule -->
+    <div class="card mt-2">
+      <div class="card-title mb-3">📋 India Immunization Schedule</div>
+      <div style="display:grid;gap:8px;font-size:13px">
+        {% for age, vaccines in [
+          ('At Birth', 'BCG, OPV 0, Hepatitis B'),
+          ('6 Weeks', 'DPT 1, OPV 1, HiB 1, Rotavirus 1'),
+          ('10 Weeks', 'DPT 2, OPV 2, HiB 2, Rotavirus 2'),
+          ('14 Weeks', 'DPT 3, OPV 3, HiB 3, Rotavirus 3'),
+          ('9 Months', 'MMR 1, Vitamin A'),
+          ('15 Months', 'MMR 2, Varicella 1'),
+          ('Annually', 'Influenza'),
+          ('Every 10 years', 'Tdap Booster')
+        ] %}
+        <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;padding:8px;background:var(--bg3);border-radius:8px">
+          <span style="color:var(--teal);font-weight:600">{{ age }}</span>
+          <span class="text-muted">{{ vaccines }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const vaccineSchedule = {
+    'BCG (Tuberculosis)': { interval: null, note: 'One-time vaccine at birth' },
+    'Influenza (Flu)': { interval: 365, note: 'Annual vaccination recommended' },
+    'Hepatitis B': { interval: null, note: '3-dose series (0, 1, 6 months)' },
+    'COVID-19': { interval: 365, note: 'Annual booster may be needed' },
+    'Tdap (Tetanus Booster)': { interval: 3650, note: 'Every 10 years' },
+    'Hepatitis A': { interval: null, note: '2-dose series 6-18 months apart' }
+};
+
+function selectStatus(val) {
+    document.querySelectorAll('.status-opt').forEach(el => {
+        el.style.borderColor = 'var(--border)';
+        el.style.background = 'transparent';
+        el.style.color = 'var(--text2)';
+    });
+    document.querySelectorAll('.status-radio').forEach(r => { if (r.value === val) r.checked = true; });
+    const statusColors = { completed: 'var(--green)', pending: 'var(--amber)', overdue: 'var(--red)' };
+    const opt = document.querySelector(`.status-opt[data-val="${val}"]`);
+    if (opt) {
+        opt.style.borderColor = statusColors[val];
+        opt.style.background = `${statusColors[val]}1a`;
+        opt.style.color = statusColors[val];
+    }
+}
+selectStatus('completed');
+
+function updateSuggestion() {
+    const selected = document.getElementById('vaccineName').value;
+    const box = document.getElementById('suggestionBox');
+    if (vaccineSchedule[selected]) {
+        const info = vaccineSchedule[selected];
+        box.style.display = 'block';
+        box.innerHTML = `<i class="fa-solid fa-circle-info" style="color:var(--blue)"></i> <strong>${selected}:</strong> ${info.note}`;
+        if (info.interval) {
+            const nextDate = new Date();
+            nextDate.setDate(nextDate.getDate() + info.interval);
+            document.getElementById('nextDue').value = nextDate.toISOString().split('T')[0];
+        }
+    } else { box.style.display = 'none'; }
+}
+
+async function addVaccination() {
+    const name = document.getElementById('customVaccineName').value || document.getElementById('vaccineName').value;
+    const dateTaken = document.getElementById('dateTaken').value;
+    const nextDue = document.getElementById('nextDue').value;
+    const status = document.querySelector('input[name="vstatus"]:checked')?.value || 'completed';
+    
+    if (!name || !dateTaken) { showToast('Please fill vaccine name and date', 'error'); return; }
+    
+    const res = await fetch('/api/vaccination', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vaccine_name: name, date_taken: dateTaken, next_due: nextDue || null, status })
+    });
+    const data = await res.json();
+    if (data.success) {
+        showToast('Vaccination added!', 'success');
+        // Add to list
+        const list = document.getElementById('vaxList');
+        const empty = document.getElementById('emptyState');
+        if (empty) empty.remove();
+        const colors = { completed: 'var(--green)', pending: 'var(--amber)', overdue: 'var(--red)' };
+        const badgeClass = { completed: 'badge-low', pending: 'badge-moderate', overdue: 'badge-high' };
+        const el = document.createElement('div');
+        el.className = 'vaccine-item'; el.id = 'vax-' + data.id;
+        el.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="vaccine-dot" style="background:${colors[status]}"></div>
+              <div>
+                <div style="font-weight:700;font-size:14px">${name}</div>
+                <div class="text-xs text-muted">Taken: ${new Date(dateTaken).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div>
+                ${nextDue ? `<div class="text-xs" style="color:var(--amber)">Next due: ${new Date(nextDue).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="badge ${badgeClass[status]}">${status}</span>
+              <button onclick="deleteVax(${data.id})" class="btn btn-danger btn-sm" style="padding:6px 10px"><i class="fa-solid fa-trash"></i></button>
+            </div>
+        `;
+        list.appendChild(el);
+        // Reset form
+        document.getElementById('customVaccineName').value = '';
+        document.getElementById('vaccineName').value = '';
+        document.getElementById('dateTaken').value = '';
+        document.getElementById('nextDue').value = '';
+    }
+}
+
+//async function deleteVax(id) {
+    //if (!confirm('Remove this vaccination record?')) return;
+    //await fetch('/api/vaccination/' + id, { method: 'DELETE' });
+    //document.getElementById('vax-' + id)?.remove();
+   // showToast('Record removed', 'info');
+//}
+
+
+async function deleteVax(id) {
+    if (!confirm('Remove this vaccination record?')) return;
+    try {
+        const res = await fetch('/api/vaccination/' + id, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.success) {
+            const el = document.getElementById('vax-' + id);
+            if (el) {
+                el.style.opacity = '0';
+                el.style.transform = 'translateX(20px)';
+                el.style.transition = 'all 0.3s ease';
+                setTimeout(() => el.remove(), 300);
+            }
+            showToast('Vaccination record removed', 'info');
+        } else {
+            showToast(data.error || 'Failed to delete', 'error');
+        }
+    } catch(e) {
+        showToast('Delete failed — try again', 'error');
+    }
+}
+
+
+</script>
+{% endblock %}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ZenVita — Health Intelligence{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+{% if session.user_id %}
+<!-- SIDEBAR NAV -->
+<nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+        <span class="logo-text">ZenVita</span>
+    </div>
+    <div class="sidebar-user">
+        <div class="user-avatar">{{ session.user_name[0].upper() if session.user_name else 'U' }}</div>
+        <div class="user-info">
+            <span class="user-name">{{ session.user_name }}</span>
+            <span class="user-role">Health Member</span>
+        </div>
+    </div>
+    <ul class="nav-links">
+        <li><a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-gauge-high"></i><span>Dashboard</span>
+        </a></li>
+        <li><a href="/symptoms" class="nav-link {% if request.path == '/symptoms' %}active{% endif %}">
+            <i class="fa-solid fa-stethoscope"></i><span>Symptom Check</span>
+        </a></li>
+        <li><a href="/bmi" class="nav-link {% if request.path == '/bmi' %}active{% endif %}">
+            <i class="fa-solid fa-weight-scale"></i><span>BMI Calculator</span>
+        </a></li>
+        <li><a href="/diet" class="nav-link {% if request.path == '/diet' %}active{% endif %}">
+            <i class="fa-solid fa-bowl-food"></i><span>Diet Planner</span>
+        </a></li>
+        <li><a href="/water" class="nav-link {% if request.path == '/water' %}active{% endif %}">
+            <i class="fa-solid fa-droplet"></i><span>Water Tracker</span>
+        </a></li>
+        <li><a href="/nutrition" class="nav-link {% if request.path == '/nutrition' %}active{% endif %}">
+            <i class="fa-solid fa-chart-line"></i><span>Nutrition Insights</span>
+        </a></li>
+        <li><a href="/vaccination" class="nav-link {% if request.path == '/vaccination' %}active{% endif %}">
+            <i class="fa-solid fa-syringe"></i><span>Vaccination</span>
+        </a></li>
+        <li><a href="/doctors" class="nav-link {% if request.path == '/doctors' %}active{% endif %}">
+            <i class="fa-solid fa-hospital"></i><span>Nearby Doctors</span>
+        </a></li>
+    </ul>
+    <div class="sidebar-footer">
+        <div class="theme-toggle-wrap">
+            <span>
+                <i class="fa-solid fa-moon" id="themeIcon"></i>
+                <span id="themeLabel">Dark Mode</span>
+            </span>
+            <div class="theme-switch" id="themeSwitch" onclick="toggleTheme()" title="Toggle light/dark mode"></div>
+        </div>
+        <div class="lang-toggle">
+            <button class="lang-btn active" id="btn-en" onclick="setLang('en')">EN</button>
+            <button class="lang-btn" id="btn-hi" onclick="setLang('hi')">हि</button>
+        </div>
+        <a href="/logout" class="logout-btn"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
+    </div>
+</nav>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<!-- MOBILE TOP BAR -->
+<div class="mobile-topbar">
+    <button class="hamburger" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+    <span class="mobile-logo">ZenVita</span>
+    <div class="mobile-avatar">{{ session.user_name[0].upper() if session.user_name else 'U' }}</div>
+</div>
+
+<main class="main-content">
+{% endif %}
+
+{% block content %}{% endblock %}
+
+{% if session.user_id %}
+</main>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

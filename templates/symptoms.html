@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Symptom Checker — ZenVita{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-stethoscope"></i> Symptom Checker</div>
+  <h1 data-en="AI Symptom Checker" data-hi="AI लक्षण जांचकर्ता">AI Symptom Checker</h1>
+  <p data-en="Select your symptoms for an AI-powered disease prediction with treatment guidance"
+     data-hi="AI-संचालित रोग भविष्यवाणी के लिए अपने लक्षण चुनें">
+     Select your symptoms for an AI-powered disease prediction with treatment guidance</p>
+</div>
+
+<div class="grid-2">
+  <!-- LEFT: Symptom Selection -->
+  <div>
+    <div class="card mb-2">
+      <div class="card-header">
+        <span class="card-title" data-en="Select Symptoms" data-hi="लक्षण चुनें">Select Symptoms</span>
+        <div class="lang-toggle" style="width:auto">
+          <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+          <button class="lang-btn" id="btn-hi" onclick="setLang('hi')">हि</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <input type="text" id="symptomSearch" class="form-control" 
+               placeholder="Search symptoms..." oninput="filterSymptoms(this.value)">
+      </div>
+
+      <div class="symptom-tags" id="symptomTags">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="divider"></div>
+      <div style="margin-bottom:8px">
+        <span class="text-sm text-muted" data-en="Selected:" data-hi="चयनित:">Selected:</span>
+        <span id="selectedCount" style="font-weight:700;color:var(--teal)"> 0</span>
+      </div>
+      <div class="symptom-tags" id="selectedTags" style="min-height:36px"></div>
+    </div>
+
+    <div style="display:flex;gap:12px">
+      <button class="btn btn-primary" onclick="diagnose()" style="flex:1">
+        <i class="fa-solid fa-magnifying-glass-chart"></i>
+        <span data-en="Analyze Symptoms" data-hi="लक्षणों का विश्लेषण करें">Analyze Symptoms</span>
+      </button>
+      <button class="btn btn-secondary" onclick="clearAll()">
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Results -->
+  <div>
+    <div id="resultArea">
+      <div class="card" style="text-align:center;padding:48px 24px">
+        <i class="fa-solid fa-stethoscope" style="font-size:48px;color:var(--teal);margin-bottom:16px;display:block;opacity:0.5"></i>
+        <h3 style="font-family:'Syne',sans-serif;font-size:20px;margin-bottom:8px" data-en="Ready to Diagnose" data-hi="निदान के लिए तैयार">Ready to Diagnose</h3>
+        <p class="text-muted text-sm" data-en="Select at least 2 symptoms from the left to get started" 
+           data-hi="शुरू करने के लिए बाईं ओर से कम से कम 2 लक्षण चुनें">
+           Select at least 2 symptoms from the left to get started</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const allSymptoms = ["frequent urination","excessive thirst","fatigue","blurred vision","slow healing","weight loss","hunger","headache","dizziness","chest pain","shortness of breath","nosebleed","runny nose","sneezing","sore throat","cough","mild fever","congestion","high fever","chills","sweating","nausea","vomiting","muscle pain","joint pain","pain behind eyes","rash","weakness","pale skin","cold hands"];
+
+const symptomTranslations = {
+    "frequent urination": "बार-बार पेशाब",
+    "excessive thirst": "अत्यधिक प्यास",
+    "fatigue": "थकान",
+    "blurred vision": "धुंधली दृष्टि",
+    "slow healing": "धीमी चिकित्सा",
+    "weight loss": "वजन कम होना",
+    "hunger": "भूख",
+    "headache": "सिरदर्द",
+    "dizziness": "चक्कर",
+    "chest pain": "सीने में दर्द",
+    "shortness of breath": "सांस फूलना",
+    "nosebleed": "नाक से खून",
+    "runny nose": "बहती नाक",
+    "sneezing": "छींक",
+    "sore throat": "गला दर्द",
+    "cough": "खांसी",
+    "mild fever": "हल्का बुखार",
+    "congestion": "नाक बंद",
+    "high fever": "तेज बुखार",
+    "chills": "ठंड लगना",
+    "sweating": "पसीना",
+    "nausea": "मतली",
+    "vomiting": "उल्टी",
+    "muscle pain": "मांसपेशियों में दर्द",
+    "joint pain": "जोड़ों का दर्द",
+    "pain behind eyes": "आंखों के पीछे दर्द",
+    "rash": "दाने",
+    "weakness": "कमजोरी",
+    "pale skin": "पीली त्वचा",
+    "cold hands": "ठंडे हाथ"
+};
+
+let selectedSymptoms = new Set();
+
+function renderTags(symptoms) {
+    const container = document.getElementById('symptomTags');
+    container.innerHTML = '';
+    symptoms.forEach(s => {
+        const tag = document.createElement('div');
+        tag.className = 'symptom-tag' + (selectedSymptoms.has(s) ? ' selected' : '');
+       // tag.textContent = currentLang === 'hi' ? (symptomTranslations[s] || s) : s;
+        tag.textContent = currentLang === 'hi'? (symptomTranslations[s.toLowerCase()] || s) : s;
+        tag.dataset.symptom = s;
+        tag.onclick = () => toggleSymptom(s);
+        container.appendChild(tag);
+    });
+}
+
+function toggleSymptom(s) {
+    if (selectedSymptoms.has(s)) selectedSymptoms.delete(s);
+    else selectedSymptoms.add(s);
+    renderTags(allSymptoms);
+    updateSelected();
+}
+
+function updateSelected() {
+    const container = document.getElementById('selectedTags');
+    const countEl = document.getElementById('selectedCount');
+    countEl.textContent = ' ' + selectedSymptoms.size;
+    container.innerHTML = '';
+    selectedSymptoms.forEach(s => {
+        const tag = document.createElement('div');
+        tag.className = 'symptom-tag selected';
+        tag.innerHTML = (currentLang === 'hi' ? (symptomTranslations[s] || s) : s) + ' <i class="fa-solid fa-xmark" style="font-size:10px"></i>';
+        tag.onclick = () => toggleSymptom(s);
+        container.appendChild(tag);
+    });
+}
+
+function filterSymptoms(q) {
+    const filtered = allSymptoms.filter(s => s.includes(q.toLowerCase()) || 
+        (symptomTranslations[s] && symptomTranslations[s].includes(q)));
+    renderTags(filtered);
+}
+
+function clearAll() {
+    selectedSymptoms.clear();
+    renderTags(allSymptoms);
+    updateSelected();
+    document.getElementById('resultArea').innerHTML = `<div class="card" style="text-align:center;padding:48px 24px"><i class="fa-solid fa-stethoscope" style="font-size:48px;color:var(--teal);margin-bottom:16px;display:block;opacity:0.5"></i><h3 style="font-family:'Syne',sans-serif">Ready to Diagnose</h3><p class="text-muted text-sm">Select symptoms to begin analysis</p></div>`;
+}
+
+async function diagnose() {
+    if (selectedSymptoms.size < 2) { showToast('Please select at least 2 symptoms', 'error'); return; }
+    const resultArea = document.getElementById('resultArea');
+    showLoading(resultArea);
+    try {
+        const res = await fetch('/api/diagnose', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ symptoms: [...selectedSymptoms], lang: currentLang })
+        });
+        const data = await res.json();
+        renderResults(data.results);
+    } catch(e) { showToast('Analysis failed', 'error'); }
+}
+
+function renderResults(results) {
+    const area = document.getElementById('resultArea');
+    if (!results.length) {
+        area.innerHTML = `<div class="card" style="text-align:center;padding:32px"><i class="fa-solid fa-circle-question" style="font-size:40px;color:var(--amber);display:block;margin-bottom:12px"></i><h3>No Match Found</h3><p class="text-muted">Your symptom combination doesn't match our database. Please consult a doctor.</p></div>`;
+        return;
+    }
+
+    const riskColors = { high: 'var(--red)', moderate: 'var(--amber)', low: 'var(--green)' };
+    const riskIcons = { high: 'fa-triangle-exclamation', moderate: 'fa-circle-exclamation', low: 'fa-circle-check' };
+
+    area.innerHTML = `<h3 class="section-title" style="margin-bottom:16px"><i class="fa-solid fa-clipboard-list"></i>${currentLang==='hi'?'निदान परिणाम':'Diagnosis Results'} (${results.length})</h3>` +
+    results.map(r => `
+    <div class="result-card ${r.risk_level}">
+      <div class="flex justify-between items-center mb-2" style="flex-wrap:wrap;gap:8px">
+        <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800">${r.disease}</h3>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="badge badge-${r.risk_level}">
+            <i class="fa-solid ${riskIcons[r.risk_level]}"></i>
+            ${r.risk_level.toUpperCase()} RISK
+          </span>
+          <span style="font-size:13px;color:var(--text2)">${r.match_percentage}% match</span>
+        </div>
+      </div>
+      <div class="progress-wrap mb-2">
+        <div class="progress-bar" style="width:${r.match_percentage}%;background:${riskColors[r.risk_level]}"></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
+        ${r.matched_symptoms.map(s=>`<span class="badge badge-info"><i class="fa-solid fa-circle" style="font-size:6px"></i>${s}</span>`).join('')}
+      </div>
+      <div style="display:grid;gap:12px">
+        ${[
+          ['fa-circle-exclamation','var(--amber)',currentLang==='hi'?'कारण':'Causes', r.causes],
+          ['fa-pills','var(--blue)',currentLang==='hi'?'उपचार':'Treatment', r.treatment],
+          ['fa-bowl-food','var(--green)',currentLang==='hi'?'आहार':'Diet Advice', r.diet]
+        ].map(([icon,color,title,content])=>`
+          <div style="background:var(--bg3);border-radius:12px;padding:14px;border:1px solid var(--border)">
+            <div style="font-size:13px;font-weight:700;color:${color};margin-bottom:6px;display:flex;align-items:center;gap:6px">
+              <i class="fa-solid ${icon}"></i>${title}
+            </div>
+            <div style="font-size:14px;color:var(--text2);line-height:1.6">${content}</div>
+          </div>
+        `).join('')}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:12px">
+            <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:8px">⚠ ${currentLang==='hi'?'परहेज करें':'Avoid'}</div>
+            ${r.risk_foods.map(f=>`<div class="text-sm text-muted" style="padding:2px 0">• ${f}</div>`).join('')}
+          </div>
+          <div style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:12px">
+            <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:8px">✓ ${currentLang==='hi'?'खाएं':'Eat More'}</div>
+            ${r.safe_foods.map(f=>`<div class="text-sm text-muted" style="padding:2px 0">• ${f}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+    `).join('');
+}
+
+// Init
+renderTags(allSymptoms);
+</script>
+{% endblock %}

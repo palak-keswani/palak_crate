@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Welcome — ZenVita{% endblock %}
+{% block content %}
+<div class="welcome-page">
+  <div class="welcome-content">
+    <span class="welcome-emoji">🌿</span>
+    <h1 class="welcome-title">
+      Welcome back,<br>
+      <span class="welcome-grad">{{ user.name.split()[0] }}</span>
+    </h1>
+    <p class="welcome-subtitle">
+      Find balance, track wellness, and live better — every day with ZenVita by your side.
+    </p>
+
+    <div class="features-preview">
+      <div class="feature-chip"><i class="fa-solid fa-stethoscope" style="color:var(--teal)"></i> Symptom Check</div>
+      <div class="feature-chip"><i class="fa-solid fa-weight-scale" style="color:var(--blue)"></i> BMI Tracker</div>
+      <div class="feature-chip"><i class="fa-solid fa-bowl-food" style="color:var(--green)"></i> Diet Planner</div>
+      <div class="feature-chip"><i class="fa-solid fa-droplet" style="color:#60a5fa"></i> Hydration</div>
+      <div class="feature-chip"><i class="fa-solid fa-syringe" style="color:var(--purple)"></i> Vaccination</div>
+      <div class="feature-chip"><i class="fa-solid fa-hospital" style="color:var(--amber)"></i> Nearby Doctors</div>
+    </div>
+
+    {% if user.height and user.weight %}
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:32px;display:inline-block;min-width:280px">
+      {% set bmi = (user.weight / ((user.height/100) ** 2)) | round(1) %}
+      <p style="font-size:13px;color:var(--text2);margin-bottom:4px">Your Current BMI</p>
+      <p style="font-family:'Syne',sans-serif;font-size:40px;font-weight:800;
+        color: {% if bmi < 18.5 %}var (--blue){% elif bmi < 25 %}var (--green){% elif bmi < 30 %}var (--amber){% else %}var(--red){% endif %}">
+        {{ bmi }}
+      </p>
+      <p style="font-size:14px;color:var(--text2)">
+        {% if bmi < 18.5 %}Underweight{% elif bmi < 25 %}Normal Weight ✓{% elif bmi < 30 %}Overweight{% else %}Obese{% endif %}
+      </p>
+    </div>
+    {% endif %}
+
+    <div>
+      <a href="/dashboard" class="btn btn-primary" style="font-size:16px;padding:16px 36px">
+        <i class="fa-solid fa-gauge-high"></i> Go to Dashboard
+      </a>
+    </div>
+
+    <p style="margin-top:24px;font-size:13px;color:var(--text3)">
+      Logged in as {{ user.email }} &nbsp;·&nbsp;
+      <a href="/logout" style="color:var(--red)">Not you? Sign out</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

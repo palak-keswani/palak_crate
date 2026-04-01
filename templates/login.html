@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Login — ZenVita{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="auth-logo-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+        <h1 class="auth-title">ZenVita</h1>
+        <p class="auth-subtitle">Your calm, intelligent health companion 🌿</p>
+      </div>
+
+      <div id="loginForm">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="Enter your password">
+        </div>
+        <button class="btn btn-primary btn-full mt-2" onclick="handleLogin()">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <p style="text-align:center;margin-top:20px;font-size:14px;color:var(--text2)">
+          Don't have an account? <a href="/register" class="auth-link">Create one free</a>
+        </p>
+      </div>
+    </div>
+
+    <p style="text-align:center;margin-top:20px;font-size:13px;color:var(--text3)">
+      Demo: use any email & password after registering
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function handleLogin() {
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    if (!email || !password) { showToast('Please fill all fields', 'error'); return; }
+    try {
+        const res = await fetch('/login', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (data.success) { window.location.href = '/welcome'; }
+        else { showToast(data.error || 'Login failed', 'error'); }
+    } catch(e) { showToast('Server error', 'error'); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+</script>
+{% endblock %}

@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Nutrition Insights — ZenVita{% endblock %}
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-chart-line"></i> Nutrition Insights</div>
+  <h1 data-en="Nutrition vs. Disease Correlator" data-hi="पोषण बनाम रोग सहसंबंध">Nutrition vs. Disease Correlator</h1>
+  <p data-en="See how dietary changes impact your disease risk in real time"
+     data-hi="देखें कि आहार परिवर्तन आपके रोग जोखिम को कैसे प्रभावित करते हैं">
+     See how dietary changes impact your disease risk in real time</p>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">
+    <span class="card-title">Select Disease</span>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">
+    {% for disease, label, icon in [
+      ('diabetes','Diabetes','🩸'),
+      ('hypertension','Hypertension','❤️'),
+      ('heart_disease','Heart Disease','🫀'),
+      ('obesity','Obesity','⚖️')
+    ] %}
+    <button class="disease-btn symptom-tag {% if disease == 'diabetes' %}selected{% endif %}"
+            data-disease="{{ disease }}" onclick="selectDisease('{{ disease }}', this)">
+      {{ icon }} {{ label }}
+    </button>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Sliders -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title" id="sliderTitle">Diet Changes for Diabetes</span>
+    </div>
+    <div id="sliderContainer" style="display:grid;gap:24px">
+      <!-- Populated by JS -->
+    </div>
+    <div class="mt-3">
+      <button class="btn btn-primary btn-full" onclick="updateCorrelation()">
+        <i class="fa-solid fa-arrows-rotate"></i> Recalculate Risk
+      </button>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Risk Reduction Estimate</span>
+      <div class="badge badge-info">Based on research data</div>
+    </div>
+    <div class="chart-wrap mb-2">
+      <canvas id="correlationChart"></canvas>
+    </div>
+    <div id="riskSummary" style="background:var(--bg3);border-radius:12px;padding:16px;border:1px solid var(--border)">
+      <p class="text-sm text-muted">Adjust sliders to see how lifestyle changes reduce disease risk.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Diet Facts -->
+<div class="mt-3">
+  <h2 class="section-title"><i class="fa-solid fa-book-medical"></i> Evidence-Based Diet Facts</h2>
+  <div class="grid-3" id="factCards">
+    <!-- Populated by JS -->
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let correlationChart = null;
+let currentDisease = 'diabetes';
+let sliderValues = {};
+
+const diseaseConfig = {
+    diabetes: {
+        title: 'Diet Changes for Diabetes',
+        sliders: [
+            { id: 'sugar_reduction', label: 'Reduce Sugar Intake', unit: '%', description: 'Cutting refined sugar and sugary drinks' },
+            { id: 'fiber_increase', label: 'Increase Fiber Intake', unit: '%', description: 'Whole grains, vegetables, legumes' },
+            { id: 'exercise', label: 'Regular Exercise', unit: '%', description: 'At least 30 min, 5 days a week' }
+        ],
+        facts: [
+            { title: 'Sugar & Insulin', text: 'Reducing sugar intake by 20% can improve insulin sensitivity by up to 30%', icon: '🍬', color: 'var(--red)' },
+            { title: 'Fiber Power', text: 'High-fiber diets slow glucose absorption, reducing blood sugar spikes by 25-40%', icon: '🌾', color: 'var(--green)' },
+            { title: 'Exercise Effect', text: '150 min/week of moderate exercise reduces type 2 diabetes risk by 30-50%', icon: '🏃', color: 'var(--blue)' }
+        ]
+    },
+    hypertension: {
+        title: 'Diet Changes for Hypertension',
+        sliders: [
+            { id: 'salt_reduction', label: 'Reduce Salt Intake', unit: '%', description: 'Target < 2300mg sodium/day' },
+            { id: 'potassium_increase', label: 'Increase Potassium', unit: '%', description: 'Bananas, sweet potato, leafy greens' },
+            { id: 'exercise', label: 'Cardiovascular Exercise', unit: '%', description: 'Aerobic activity 5 days/week' }
+        ],
+        facts: [
+            { title: 'Salt & BP', text: 'Reducing sodium by 1000mg/day can lower systolic BP by 5-6 mmHg', icon: '🧂', color: 'var(--red)' },
+            { title: 'DASH Diet', text: 'Following DASH diet can reduce systolic blood pressure by 8-14 mmHg', icon: '🥗', color: 'var(--teal)' },
+            { title: 'Potassium', text: 'Higher potassium intake counters sodium effects, reducing BP by up to 8 mmHg', icon: '🍌', color: 'var(--amber)' }
+        ]
+    },
+    heart_disease: {
+        title: 'Diet Changes for Heart Disease',
+        sliders: [
+            { id: 'fat_reduction', label: 'Reduce Saturated Fat', unit: '%', description: 'Limit red meat and processed foods' },
+            { id: 'omega3_increase', label: 'Increase Omega-3', unit: '%', description: 'Fish, walnuts, flaxseeds' },
+            { id: 'exercise', label: 'Cardio Exercise', unit: '%', description: 'Heart-strengthening aerobic activity' }
+        ],
+        facts: [
+            { title: 'Trans Fats', text: 'Eliminating trans fats reduces heart disease risk by 20-28%', icon: '🫀', color: 'var(--red)' },
+            { title: 'Omega-3', text: 'Regular omega-3 consumption reduces cardiac death risk by 36%', icon: '🐟', color: 'var(--blue)' },
+            { title: 'Mediterranean Diet', text: 'Following Mediterranean diet reduces heart disease risk by 30%', icon: '🫒', color: 'var(--green)' }
+        ]
+    },
+    obesity: {
+        title: 'Diet Changes for Obesity',
+        sliders: [
+            { id: 'calorie_reduction', label: 'Reduce Caloric Intake', unit: '%', description: 'Create a sustainable caloric deficit' },
+            { id: 'fiber_increase', label: 'Increase Fiber', unit: '%', description: 'Promotes satiety and reduces hunger' },
+            { id: 'exercise', label: 'Physical Activity', unit: '%', description: 'Combined cardio and strength training' }
+        ],
+        facts: [
+            { title: 'Caloric Deficit', text: 'A 500 kcal/day deficit leads to approximately 0.5 kg/week weight loss', icon: '⚖️', color: 'var(--amber)' },
+            { title: 'Protein Power', text: 'High protein diet (30% of calories) reduces appetite by up to 60%', icon: '🥩', color: 'var(--purple)' },
+            { title: 'Exercise', text: 'Regular exercise increases metabolic rate even at rest, aiding long-term weight management', icon: '🏋️', color: 'var(--green)' }
+        ]
+    }
+};
+
+const correlations = {
+    diabetes: { sugar_reduction: 0.8, fiber_increase: 0.6, exercise: 0.7 },
+    hypertension: { salt_reduction: 0.75, potassium_increase: 0.5, exercise: 0.65 },
+    heart_disease: { fat_reduction: 0.7, omega3_increase: 0.55, exercise: 0.8 },
+    obesity: { calorie_reduction: 0.9, fiber_increase: 0.6, exercise: 0.85 }
+};
+
+function selectDisease(disease, btn) {
+    currentDisease = disease;
+    document.querySelectorAll('.disease-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    renderSliders();
+    renderFacts();
+    updateCorrelation();
+}
+
+function renderSliders() {
+    const config = diseaseConfig[currentDisease];
+    document.getElementById('sliderTitle').textContent = config.title;
+    sliderValues = {};
+    const container = document.getElementById('sliderContainer');
+    container.innerHTML = config.sliders.map(s => {
+        sliderValues[s.id] = 30;
+        return `
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+            <div>
+              <div style="font-weight:600;font-size:14px">${s.label}</div>
+              <div class="text-xs text-muted">${s.description}</div>
+            </div>
+            <div style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--teal);min-width:48px;text-align:right">
+              <span id="val-${s.id}">30</span>%
+            </div>
+          </div>
+          <input type="range" min="0" max="100" value="30" id="slider-${s.id}"
+                 oninput="updateSlider('${s.id}', this.value)">
+          <div class="slider-label"><span>0%</span><span>50%</span><span>100%</span></div>
+        </div>
+        `;
+    }).join('');
+    updateCorrelation();
+}
+
+function updateSlider(id, value) {
+    sliderValues[id] = parseInt(value);
+    document.getElementById('val-' + id).textContent = value;
+    updateCorrelation();
+}
+
+function updateCorrelation() {
+    const corr = correlations[currentDisease] || {};
+    const results = {};
+    let total = 0;
+    
+    Object.entries(sliderValues).forEach(([id, val]) => {
+        if (corr[id]) {
+            const reduction = Math.min(corr[id] * (val / 100) * 100, 90);
+            results[id] = Math.round(reduction);
+            total += reduction;
+        }
+    });
+    
+    const combined = Math.min(Math.round(total * 0.6), 85);
+    
+    // Update chart
+    const config = diseaseConfig[currentDisease];
+    const labels = config.sliders.map(s => s.label.replace('Reduce ','').replace('Increase ',''));
+    const values = config.sliders.map(s => results[s.id] || 0);
+    
+    initChart(labels, values);
+    
+    // Summary
+    const summary = document.getElementById('riskSummary');
+    summary.innerHTML = `
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+          <div style="font-family:'Syne',sans-serif;font-size:40px;font-weight:800;color:var(--green)">${combined}%</div>
+          <div>
+            <div style="font-weight:700">Combined Risk Reduction</div>
+            <div class="text-sm text-muted">Based on your selected dietary changes</div>
+          </div>
+        </div>
+        <div style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:12px;font-size:14px;color:var(--text2);line-height:1.6">
+          Making these dietary and lifestyle changes consistently could reduce your risk of ${currentDisease.replace('_',' ')} by approximately <strong style="color:var(--green)">${combined}%</strong>. Consult a healthcare professional for personalized advice.
+        </div>
+    `;
+}
+
+function initChart(labels, values) {
+    const ctx = document.getElementById('correlationChart').getContext('2d');
+    if (correlationChart) correlationChart.destroy();
+    correlationChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Risk Reduction %',
+                data: values,
+                backgroundColor: ['rgba(20,184,166,0.7)','rgba(59,130,246,0.7)','rgba(139,92,246,0.7)'],
+                borderRadius: 8, borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: {
+                callbacks: { label: ctx => `Risk Reduction: ${ctx.raw}%` }
+            }},
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 }, callback: v => v + '%' }, min: 0, max: 100 }
+            }
+        }
+    });
+}
+
+function renderFacts() {
+    const facts = diseaseConfig[currentDisease].facts || [];
+    document.getElementById('factCards').innerHTML = facts.map(f => `
+        <div class="card" style="border-left:3px solid ${f.color}">
+          <div style="font-size:32px;margin-bottom:10px">${f.icon}</div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;color:${f.color}">${f.title}</div>
+          <div class="text-sm text-muted" style="line-height:1.6">${f.text}</div>
+        </div>
+    `).join('');
+}
+
+// Init
+renderSliders();
+renderFacts();
+</script>
+{% endblock %}

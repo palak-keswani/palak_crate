@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}BMI Calculator — ZenVita{% endblock %}
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-weight-scale"></i> BMI Calculator</div>
+  <h1 data-en="BMI Calculator" data-hi="BMI कैलकुलेटर">BMI Calculator</h1>
+  <p data-en="Calculate your Body Mass Index and get personalized health advice"
+     data-hi="अपना बॉडी मास इंडेक्स जानें और व्यक्तिगत स्वास्थ्य सलाह पाएं">
+     Calculate your Body Mass Index and get personalized health advice</p>
+</div>
+
+<div class="grid-2">
+  <!-- Input -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title" data-en="Your Measurements" data-hi="आपके माप">Your Measurements</span>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" data-en="Height (cm)" data-hi="ऊंचाई (सेमी)">Height (cm)</label>
+        <input type="number" id="height" class="form-control" placeholder="170" 
+               value="{{ user.height if user.height else '' }}" oninput="autoCalc()">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-en="Weight (kg)" data-hi="वजन (किग्रा)">Weight (kg)</label>
+        <input type="number" id="weight" class="form-control" placeholder="65"
+               value="{{ user.weight if user.weight else '' }}" oninput="autoCalc()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" data-en="Age" data-hi="उम्र">Age</label>
+        <input type="number" id="age" class="form-control" placeholder="25"
+               value="{{ user.age if user.age else '' }}" oninput="autoCalc()">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-en="Gender" data-hi="लिंग">Gender</label>
+        <select id="gender" class="form-control" onchange="autoCalc()">
+          <option value="male" {% if user.gender == 'male' %}selected{% endif %}>Male / पुरुष</option>
+          <option value="female" {% if user.gender == 'female' %}selected{% endif %}>Female / महिला</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="calcBMI()">
+      <i class="fa-solid fa-calculator"></i>
+      <span data-en="Calculate BMI" data-hi="BMI गणना करें">Calculate BMI</span>
+    </button>
+
+    <!-- BMI Scale Reference -->
+    <div class="mt-3">
+      <div class="text-sm font-bold text-muted mb-1" style="text-transform:uppercase;letter-spacing:1px">BMI Scale</div>
+      <div style="display:grid;gap:6px">
+        {% for label, range_, color in [
+          ('Underweight','< 18.5','var(--blue)'),
+          ('Normal Weight','18.5 – 24.9','var(--green)'),
+          ('Overweight','25 – 29.9','var(--amber)'),
+          ('Obese','≥ 30','var(--red)')
+        ] %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:8px;height:8px;border-radius:50%;background:((color ))"></div>
+            <span style="font-size:13px">{{ label }}</span>
+          </div>
+          <span style="font-size:13px;color:var(--text3)">{{ range_ }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div>
+    <div class="card mb-2" id="bmiResult" style="text-align:center;padding:40px 24px">
+      <div style="font-size:64px;font-family:'Syne',sans-serif;font-weight:800;color:var(--text3);line-height:1" id="bmiVal">—</div>
+      <div style="font-size:16px;color:var(--text2);margin-top:8px" id="bmiCat">Enter your details</div>
+      <div id="bmiAdvice" class="text-sm text-muted mt-2" style="max-width:300px;margin:0 auto;line-height:1.6"></div>
+    </div>
+
+    <div class="card" id="bmiExtras" style="display:none">
+      <div class="card-header">
+        <span class="card-title">Health Metrics</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="metricsGrid"></div>
+    </div>
+
+    <div class="card mt-2">
+      <div class="card-header">
+        <span class="card-title">BMI History</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="bmiChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let bmiChart = null;
+
+function autoCalc() {
+    const h = document.getElementById('height').value;
+    const w = document.getElementById('weight').value;
+    if (h && w && h > 0 && w > 0) calcBMI();
+}
+
+async function calcBMI() {
+    const height = parseFloat(document.getElementById('height').value);
+    const weight = parseFloat(document.getElementById('weight').value);
+    const age = parseInt(document.getElementById('age').value) || 25;
+    const gender = document.getElementById('gender').value;
+    if (!height || !weight) { showToast('Please enter height and weight', 'error'); return; }
+
+    const res = await fetch('/api/bmi', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ height, weight, age, gender })
+    });
+    const data = await res.json();
+    
+    const bmiEl = document.getElementById('bmiVal');
+    const catEl = document.getElementById('bmiCat');
+    const advEl = document.getElementById('bmiAdvice');
+    
+    bmiEl.textContent = data.bmi;
+    bmiEl.style.color = data.color;
+    catEl.textContent = currentLang === 'hi' ? data.category_hi : data.category;
+    catEl.style.color = data.color;
+    advEl.textContent = currentLang === 'hi' ? data.advice_hi : data.advice;
+
+    // Extras
+    const extras = document.getElementById('bmiExtras');
+    extras.style.display = 'block';
+    const idealWeight = ((height/100)**2 * 22).toFixed(1);
+    const idealMin = ((height/100)**2 * 18.5).toFixed(1);
+    const idealMax = ((height/100)**2 * 24.9).toFixed(1);
+    document.getElementById('metricsGrid').innerHTML = [
+        ['Ideal Weight', `${idealMin}–${idealMax} kg`, 'var(--green)'],
+        ['Daily Water', `${data.water_recommendation} ml`, 'var(--blue)'],
+        ['Height', `${height} cm`, 'var(--teal)'],
+        ['Weight', `${weight} kg`, 'var(--purple)']
+    ].map(([l,v,c]) => `
+        <div style="background:var(--bg3);border-radius:12px;padding:14px;border:1px solid var(--border)">
+            <div style="font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px">${l}</div>
+            <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:${c};margin-top:4px">${v}</div>
+        </div>
+    `).join('');
+
+    // Chart
+    initChart(data.bmi, data.color);
+    
+    // Save to profile
+    fetch('/api/update-profile', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ height, weight }) }).catch(()=>{});
+    
+    showToast('BMI calculated successfully', 'success');
+}
+
+function initChart(bmi, color) {
+    const ctx = document.getElementById('bmiChart').getContext('2d');
+    if (bmiChart) bmiChart.destroy();
+    bmiChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Underweight', 'Normal', 'Overweight', 'Obese'],
+            datasets: [{
+                data: [18.5, 24.9, 29.9, 40],
+                backgroundColor: ['rgba(59,130,246,0.6)','rgba(34,197,94,0.6)','rgba(245,158,11,0.6)','rgba(239,68,68,0.6)'],
+                borderRadius: 8, borderSkipped: false,
+            }, {
+                type: 'line', data: [bmi, bmi, bmi, bmi],
+                borderColor: color, borderWidth: 2, borderDash: [5,5],
+                pointBackgroundColor: color, pointRadius: [0,0,0,0],
+                label: 'Your BMI'
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: {
+                callbacks: { label: ctx => ctx.raw }
+            }},
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 } }, min: 0, max: 45 }
+            }
+        }
+    });
+}
+
+// Auto-calc on load if user data present
+window.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('height').value && document.getElementById('weight').value) calcBMI();
+});
+</script>
+{% endblock %}

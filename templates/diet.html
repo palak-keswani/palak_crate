@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Diet Planner — ZenVita{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-bowl-food"></i> Diet Planner</div>
+  <h1 data-en="Personalized Diet Planner" data-hi="व्यक्तिगत आहार योजनाकार">Personalized Diet Planner</h1>
+  <p data-en="Get a custom meal plan and exercise recommendations based on your goals"
+     data-hi="अपने लक्ष्यों के आधार पर कस्टम भोजन योजना और व्यायाम की सिफारिशें प्राप्त करें">
+     Get a custom meal plan and exercise recommendations based on your goals</p>
+</div>
+
+<div class="grid-2">
+  <!-- Settings -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Your Details</span>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Height (cm)</label>
+        <input type="number" id="height" class="form-control" placeholder="170"
+               value="{{ user.height if user.height else '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Weight (kg)</label>
+        <input type="number" id="weight" class="form-control" placeholder="65"
+               value="{{ user.weight if user.weight else '' }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Age</label>
+        <input type="number" id="age" class="form-control" placeholder="25"
+               value="{{ user.age if user.age else '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gender</label>
+        <select id="gender" class="form-control">
+          <option value="male" {% if user.gender == 'male' %}selected{% endif %}>Male</option>
+          <option value="female" {% if user.gender == 'female' %}selected{% endif %}>Female</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Activity Level</label>
+      <select id="activity" class="form-control">
+        <option value="sedentary">Sedentary (desk job, no exercise)</option>
+        <option value="light">Lightly Active (1-2 days/week)</option>
+        <option value="moderate" selected>Moderately Active (3-5 days/week)</option>
+        <option value="active">Very Active (6-7 days/week)</option>
+        <option value="very_active">Extremely Active (2x/day)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Goal</label>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        {% for val, label, emoji in [('lose','Lose Weight','🔥'),('maintain','Maintain','⚖️'),('gain','Gain Muscle','💪')] %}
+        <label style="cursor:pointer">
+          <input type="radio" name="goal" value="{{ val }}" {% if val == 'maintain' %}checked{% endif %} style="display:none" class="goal-radio" onchange="updateGoalUI()">
+          <div class="goal-option" data-val="{{ val }}" style="text-align:center;padding:14px 8px;border-radius:12px;border:2px solid var(--border);transition:all 0.2s;font-size:13px;font-weight:600">
+            <div style="font-size:24px;margin-bottom:4px">{{ emoji }}</div>
+            {{ label }}
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="getDietPlan()">
+      <i class="fa-solid fa-wand-magic-sparkles"></i> Generate My Plan
+    </button>
+  </div>
+
+  <!-- Plan Result -->
+  <div id="planArea">
+    <div class="card" style="text-align:center;padding:48px 24px">
+      <div style="font-size:64px;margin-bottom:16px">🥗</div>
+      <h3 style="font-family:'Syne',sans-serif;font-size:20px;margin-bottom:8px">Your Plan Awaits</h3>
+      <p class="text-muted text-sm">Fill in your details and click generate to get a personalized meal plan</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function updateGoalUI() {
+    document.querySelectorAll('.goal-option').forEach(el => {
+        const radio = document.querySelector(`input[value="${el.dataset.val}"]`);
+        el.style.borderColor = radio.checked ? 'var(--teal)' : 'var(--border)';
+        el.style.background = radio.checked ? 'rgba(20,184,166,0.1)' : 'transparent';
+        el.style.color = radio.checked ? 'var(--teal)' : 'var(--text)';
+    });
+}
+updateGoalUI();
+
+async function getDietPlan() {
+    const goal = document.querySelector('input[name="goal"]:checked').value;
+    const height = parseFloat(document.getElementById('height').value) || 170;
+    const weight = parseFloat(document.getElementById('weight').value) || 70;
+    const age = parseInt(document.getElementById('age').value) || 25;
+    const gender = document.getElementById('gender').value;
+    const activity = document.getElementById('activity').value;
+    
+    const planArea = document.getElementById('planArea');
+    showLoading(planArea);
+    
+    const res = await fetch('/api/diet-plan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal, height, weight, age, gender, activity, lang: currentLang })
+    });
+    const data = await res.json();
+    renderPlan(data, goal);
+}
+
+function renderPlan(data, goal) {
+    const area = document.getElementById('planArea');
+    const goalColors = { lose: 'var(--red)', maintain: 'var(--teal)', gain: 'var(--green)' };
+    const goalLabels = { lose: 'Weight Loss', maintain: 'Maintenance', gain: 'Muscle Gain' };
+    const mealIcons = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snacks: '🍎' };
+
+    area.innerHTML = `
+    <div class="card mb-2">
+      <div style="text-align:center;padding:8px 0 20px">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--text3);margin-bottom:8px">Daily Calorie Target</div>
+        <div style="font-family:'Syne',sans-serif;font-size:52px;font-weight:800;color:${goalColors[goal]}">${data.calories}</div>
+        <div style="font-size:14px;color:var(--text2)">kcal/day · ${goalLabels[goal]}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
+        ${[['Protein',data.macros.protein+'g','var(--blue)'],['Carbs',data.macros.carbs+'g','var(--amber)'],['Fat',data.macros.fat+'g','var(--red)']].map(([l,v,c])=>`
+          <div style="background:var(--bg3);border-radius:12px;padding:14px;text-align:center;border:1px solid var(--border)">
+            <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:${c}">${v}</div>
+            <div style="font-size:12px;color:var(--text3)">${l}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--text3)">
+        <div>BMR: <strong style="color:var(--text)">${data.bmr} kcal</strong></div>
+        <div>TDEE: <strong style="color:var(--text)">${data.tdee} kcal</strong></div>
+      </div>
+    </div>
+
+    <div class="card mb-2">
+      <div class="card-title mb-2">🍽️ Meal Plan</div>
+      ${Object.entries(data.plan).filter(([k])=>k!=='exercises').map(([meal, items]) => `
+        <div class="meal-section">
+          <div class="meal-title">${mealIcons[meal]||'•'} ${meal.toUpperCase()}</div>
+          <div class="meal-items">
+            ${items.map(item=>`<div class="meal-item">${item}</div>`).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-2">🏃 Exercise Recommendations</div>
+      <div style="display:grid;gap:8px">
+        ${(data.plan.exercises||[]).map(ex=>`
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg3);border-radius:10px;border:1px solid var(--border)">
+            <i class="fa-solid fa-dumbbell" style="color:var(--teal)"></i>
+            <span style="font-size:14px">${ex}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    `;
+    showToast('Diet plan generated!', 'success');
+}
+</script>
+{% endblock %}

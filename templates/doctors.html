@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Nearby Doctors — ZenVita{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+#map { width: 100%; height: 420px; border-radius: 16px; border: 1px solid var(--border); }
+.leaflet-popup-content-wrapper { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 12px; }
+.leaflet-popup-tip { background: var(--card); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-hospital"></i> Nearby Doctors</div>
+  <h1 data-en="Find Nearby Healthcare" data-hi="पास के स्वास्थ्य सेवाएं खोजें">Find Nearby Healthcare</h1>
+  <p data-en="Locate hospitals, clinics and doctors near your location using live GPS"
+     data-hi="लाइव GPS का उपयोग करके अपने स्थान के पास अस्पताल, क्लिनिक और डॉक्टर खोजें">
+     Locate hospitals, clinics and doctors near your location using live GPS</p>
+</div>
+
+<!-- Search Bar -->
+<div class="card mb-3">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+    <div style="flex:1;min-width:200px">
+      <label class="form-label">Search Type</label>
+      <select id="searchType" class="form-control">
+        <option value="hospital">🏥 Hospital</option>
+        <option value="clinic">🏪 Clinic</option>
+        <option value="pharmacy">💊 Pharmacy</option>
+        <option value="doctor">👨‍⚕️ Doctor</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:200px">
+      <label class="form-label">Search Radius</label>
+      <select id="searchRadius" class="form-control">
+        <option value="1000">1 km</option>
+        <option value="2000" selected>2 km</option>
+        <option value="5000">5 km</option>
+        <option value="10000">10 km</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="findNearby()" style="flex-shrink:0">
+      <i class="fa-solid fa-location-dot"></i> Find Near Me
+    </button>
+    <button class="btn btn-secondary" onclick="useManualLocation()" style="flex-shrink:0">
+      <i class="fa-solid fa-search"></i> Search City
+    </button>
+  </div>
+  <div id="manualInput" style="display:none;margin-top:16px">
+    <div style="display:flex;gap:10px">
+      <input type="text" id="cityInput" class="form-control" placeholder="Enter city name (e.g., Ahmedabad)">
+      <button class="btn btn-primary" onclick="searchByCity()"><i class="fa-solid fa-search"></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Map -->
+  <div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div id="map"></div>
+    </div>
+    <div id="locationStatus" class="mt-2 text-sm text-muted text-center" style="padding:8px"></div>
+  </div>
+
+  <!-- Results -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Results</span>
+        <span class="badge badge-info" id="resultCount">0 found</span>
+      </div>
+      <div id="doctorList">
+        <div style="text-align:center;padding:40px;color:var(--text3)">
+          <i class="fa-solid fa-location-dot" style="font-size:40px;display:block;margin-bottom:12px;opacity:0.4"></i>
+          Click "Find Near Me" to discover nearby healthcare facilities
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Emergency Numbers -->
+<div class="mt-3">
+  <h2 class="section-title"><i class="fa-solid fa-phone-volume" style="color:var(--red)"></i> Emergency Contacts (India)</h2>
+  <div class="grid-3">
+    {% for name, number, color, icon in [
+      ('Medical Emergency (Ambulance)', '108', 'var(--red)', 'fa-truck-medical'),
+      ('National Emergency', '112', 'var(--blue)', 'fa-shield-halved'),
+      ('Senior Citizen Helpline', '14567', 'var(--purple)', 'fa-user'),
+      ('NIMHANS Mental Health', '080-46110007', 'var(--teal)', 'fa-brain'),
+      ('Poison Control', '1800-11-6117', 'var(--amber)', 'fa-skull-crossbones'),
+      ('Child Helpline', '1098', 'var(--green)', 'fa-child')
+    ] %}
+    <div class="card" style="display:flex;align-items:center;gap:16px">
+      <div style="width:48px;height:48px;border-radius:14px;background:(( color ))22;display:grid;place-items:center;font-size:20px;color:(( color ))">
+        <i class="fa-solid {{ icon }}"></i>
+      </div>
+      <div>
+        <div style="font-size:13px;color:var(--text2)">{{ name }}</div>
+        <a href="tel:{{ number }}" style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:(( color ))">{{ number }}</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let map = null;
+let userMarker = null;
+let placeMarkers = [];
+let userLat = null, userLng = null;
+
+// Init map centered on India
+map = L.map('map').setView([20.5937, 78.9629], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+function findNearby() {
+    if (!navigator.geolocation) {
+        showToast('Geolocation not supported by your browser', 'error');
+        return;
+    }
+    document.getElementById('locationStatus').textContent = '📍 Getting your location...';
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            userLat = pos.coords.latitude;
+            userLng = pos.coords.longitude;
+            document.getElementById('locationStatus').textContent = `✅ Location found: ${userLat.toFixed(4)}, ${userLng.toFixed(4)}`;
+            updateMap(userLat, userLng);
+            searchNearby(userLat, userLng);
+        },
+        err => {
+            showToast('Location access denied. Please allow location or use city search.', 'error');
+            document.getElementById('locationStatus').textContent = '❌ Location access denied';
+            document.getElementById('manualInput').style.display = 'block';
+        }
+    );
+}
+
+function useManualLocation() {
+    const input = document.getElementById('manualInput');
+    input.style.display = input.style.display === 'none' ? 'block' : 'none';
+}
+
+async function searchByCity() {
+    const city = document.getElementById('cityInput').value;
+    if (!city) { showToast('Enter a city name', 'error'); return; }
+    document.getElementById('locationStatus').textContent = `🔍 Searching in ${city}...`;
+    try {
+        const geo = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(city)}&format=json&limit=1`);
+        const geoData = await geo.json();
+        if (!geoData.length) { showToast('City not found', 'error'); return; }
+        userLat = parseFloat(geoData[0].lat);
+        userLng = parseFloat(geoData[0].lon);
+        document.getElementById('locationStatus').textContent = `✅ Showing results near ${city}`;
+        updateMap(userLat, userLng);
+        searchNearby(userLat, userLng);
+    } catch(e) { showToast('Search failed. Try again.', 'error'); }
+}
+
+function updateMap(lat, lng) {
+    map.setView([lat, lng], 14);
+    if (userMarker) map.removeLayer(userMarker);
+    const userIcon = L.divIcon({
+        html: `<div style="width:16px;height:16px;border-radius:50%;background:var(--teal);border:3px solid white;box-shadow:0 0 8px rgba(20,184,166,0.6)"></div>`,
+        className: '', iconAnchor: [8, 8]
+    });
+    userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map)
+        .bindPopup('<b>📍 Your Location</b>').openPopup();
+}
+
+async function searchNearby(lat, lng) {
+    const type = document.getElementById('searchType').value;
+    const radius = document.getElementById('searchRadius').value;
+    const list = document.getElementById('doctorList');
+    list.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+    // Clear old markers
+    placeMarkers.forEach(m => map.removeLayer(m));
+    placeMarkers = [];
+
+    const query = `[out:json][timeout:25];node["amenity"="${type}"](around:${radius},${lat},${lng});out body;`;
+    const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+    
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const places = data.elements || [];
+        
+        document.getElementById('resultCount').textContent = places.length + ' found';
+        
+        if (!places.length) {
+            list.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text3)"><i class="fa-solid fa-circle-question" style="font-size:36px;display:block;margin-bottom:12px"></i>No ${type}s found within ${radius/1000}km. Try increasing radius.</div>`;
+            return;
+        }
+
+        const icons = { hospital: '🏥', clinic: '🏪', pharmacy: '💊', doctor: '👨‍⚕️' };
+        const colors = { hospital: '#ef4444', clinic: '#3b82f6', pharmacy: '#22c55e', doctor: '#8b5cf6' };
+        
+        list.innerHTML = `<div style="max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:8px">` +
+        places.slice(0, 20).map((p, i) => {
+            const name = p.tags?.name || `${type.charAt(0).toUpperCase() + type.slice(1)} ${i+1}`;
+            const phone = p.tags?.phone || p.tags?.['contact:phone'] || null;
+            const dist = getDistance(lat, lng, p.lat, p.lon);
+            
+            // Add marker
+            const icon = L.divIcon({
+                html: `<div style="background:${colors[type]};color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.4)">${icons[type]}</div>`,
+                className: '', iconAnchor: [14, 14]
+            });
+            const marker = L.marker([p.lat, p.lon], { icon })
+                .addTo(map)
+                .bindPopup(`<b>${name}</b><br><small>${dist} km away</small>${phone ? `<br>📞 ${phone}` : ''}`);
+            placeMarkers.push(marker);
+            
+            return `
+            <div class="doctor-card" onclick="panTo(${p.lat},${p.lon})" style="cursor:pointer">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                <div>
+                  <div style="font-weight:700;font-size:14px">${icons[type]} ${name}</div>
+                  ${p.tags?.['addr:street'] ? `<div class="text-xs text-muted">${p.tags['addr:street']}</div>` : ''}
+                  <div class="text-xs" style="color:var(--teal);margin-top:4px">📍 ${dist} km away</div>
+                  ${phone ? `<div class="text-xs text-muted"><i class="fa-solid fa-phone"></i> ${phone}</div>` : ''}
+                </div>
+                <a href="https://www.openstreetmap.org/node/${p.id}" target="_blank" class="btn btn-secondary btn-sm">
+                  <i class="fa-solid fa-map"></i>
+                </a>
+              </div>
+            </div>`;
+        }).join('') + '</div>';
+    } catch(e) {
+        list.innerHTML = '<div style="text-align:center;padding:32px;color:var(--red)"><i class="fa-solid fa-triangle-exclamation" style="font-size:32px;display:block;margin-bottom:12px"></i>Failed to load results. Check your internet and try again.</div>';
+    }
+}
+
+function panTo(lat, lng) {
+    map.setView([lat, lng], 17);
+}
+
+function getDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+    return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
+}
+</script>
+{% endblock %}

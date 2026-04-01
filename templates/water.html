@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Water Tracker — ZenVita{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="breadcrumb"><i class="fa-solid fa-droplet"></i> Water Tracker</div>
+  <h1 data-en="Daily Water Tracker" data-hi="दैनिक पानी ट्रैकर">Daily Water Tracker</h1>
+  <p data-en="Stay hydrated — track your daily water intake" data-hi="हाइड्रेटेड रहें — अपनी दैनिक पानी की मात्रा ट्रैक करें">
+     Stay hydrated — track your daily water intake</p>
+</div>
+
+<div class="grid-2">
+  <!-- Tracker -->
+  <div class="card" style="text-align:center">
+    <div class="card-header">
+      <span class="card-title">Today's Intake</span>
+      <span class="badge badge-info" id="dateDisplay"></span>
+    </div>
+
+    <!-- Bottle Visual -->
+    <div style="display:flex;align-items:center;justify-content:center;gap:32px;margin:24px 0">
+      <div>
+        <div class="water-bottle" id="waterBottle">
+          <div class="water-fill" id="waterFill" style="height:0%"></div>
+        </div>
+      </div>
+      <div style="text-align:left">
+        <div style="font-family:'Syne',sans-serif;font-size:52px;font-weight:800;color:var(--blue);line-height:1" id="totalDisplay">
+          {{ (water_today / 1000) | round(1) }}
+        </div>
+        <div style="font-size:18px;color:var(--text2)">liters</div>
+        <div style="font-size:14px;color:var(--text3);margin-top:8px">
+          of <strong style="color:var(--text)">{{ (goal / 1000) | round(1) }}L</strong> goal
+        </div>
+        <div style="margin-top:12px">
+          <div id="hydrationStatus" class="badge"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" style="height:10px;margin-bottom:8px">
+      <div class="progress-bar" id="waterProgress" style="width:0%;background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div>
+    </div>
+    <div class="text-sm text-muted mb-3" id="percentText">0% of daily goal</div>
+
+    <!-- Quick Add Cups -->
+    <div style="margin-bottom:24px">
+      <div class="text-sm font-bold text-muted mb-2" style="text-transform:uppercase;letter-spacing:1px">Quick Add</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        {% for ml, label in [(150,'Small\n150ml'),(250,'Cup\n250ml'),(350,'Bottle\n350ml'),(500,'Large\n500ml')] %}
+        <button class="water-quick-btn" onclick="logWater({{ ml }})" 
+                style="padding:12px 8px;border-radius:12px;border:2px solid rgba(59,130,246,0.3);background:rgba(59,130,246,0.08);color:var(--blue);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;transition:all 0.2s;line-height:1.4">
+          💧 {{ label.replace('\n','<br>') | safe }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Custom Amount -->
+    <div style="display:flex;gap:10px">
+      <input type="number" id="customAmount" class="form-control" placeholder="Custom ml" style="flex:1" min="50" max="2000">
+      <button class="btn btn-primary" onclick="logCustom()"><i class="fa-solid fa-plus"></i></button>
+    </div>
+  </div>
+
+  <!-- Info & Tips -->
+  <div>
+    <div class="card mb-2">
+      <div class="card-title mb-3">💡 Hydration Tips</div>
+      <div style="display:grid;gap:10px">
+        {% for tip in [
+          ('🌅','Start your day','Drink a glass of water first thing in the morning to kickstart metabolism'),
+          ('⏰','Regular intervals','Set reminders every 2 hours to drink water throughout the day'),
+          ('🍋','Add flavor','Infuse water with lemon, cucumber or mint to make it more appealing'),
+          ('🌡️','Weather matters','Drink extra water in hot weather or during intense exercise'),
+          ('🥗','Food counts','About 20% of water intake comes from fruits and vegetables')
+        ] %}
+        <div style="display:flex;gap:12px;padding:12px;background:var(--bg3);border-radius:12px;border:1px solid var(--border)">
+          <span style="font-size:20px;flex-shrink:0">{{ tip[0] }}</span>
+          <div>
+            <div style="font-size:13px;font-weight:700">{{ tip[1] }}</div>
+            <div class="text-xs text-muted" style="margin-top:3px;line-height:1.5">{{ tip[2] }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-3">📊 Benefits of Proper Hydration</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        {% for benefit, icon in [('Better Focus','🧠'),('Glowing Skin','✨'),('Weight Control','⚖️'),('Kidney Health','🫘'),('Energy Boost','⚡'),('Digestion','🌿')] %}
+        <div style="text-align:center;padding:14px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.15);border-radius:12px">
+          <div style="font-size:24px;margin-bottom:6px">{{ icon }}</div>
+          <div style="font-size:12px;font-weight:600;color:var(--blue)">{{ benefit }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let totalWater = {{ water_today }};
+const goal = {{ goal }};
+
+function updateUI() {
+    const pct = Math.min((totalWater / goal) * 100, 100);
+    const liters = (totalWater / 1000).toFixed(1);
+    
+    document.getElementById('totalDisplay').textContent = liters;
+    document.getElementById('waterProgress').style.width = pct + '%';
+    document.getElementById('percentText').textContent = Math.round(pct) + '% of daily goal';
+    document.getElementById('waterFill').style.height = pct + '%';
+    
+    const statusEl = document.getElementById('hydrationStatus');
+    if (pct < 30) { statusEl.textContent = '😰 Dehydrated'; statusEl.className = 'badge badge-high'; }
+    else if (pct < 60) { statusEl.textContent = '💧 Getting there'; statusEl.className = 'badge badge-moderate'; }
+    else if (pct < 100) { statusEl.textContent = '🌊 Almost there!'; statusEl.className = 'badge badge-info'; }
+    else { statusEl.textContent = '✅ Goal reached!'; statusEl.className = 'badge badge-low'; }
+}
+
+async function logWater(amount) {
+    try {
+        const res = await fetch('/api/water', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount })
+        });
+        const data = await res.json();
+        totalWater = data.total;
+        updateUI();
+        showToast(`+${amount}ml logged! 💧`, 'success');
+    } catch(e) { showToast('Failed to log', 'error'); }
+}
+
+function logCustom() {
+    const amount = parseInt(document.getElementById('customAmount').value);
+    if (!amount || amount < 50 || amount > 2000) { showToast('Enter amount between 50-2000ml', 'error'); return; }
+    logWater(amount);
+    document.getElementById('customAmount').value = '';
+}
+
+// Date display
+document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' });
+
+// Init UI
+updateUI();
+</script>
+{% endblock %}
