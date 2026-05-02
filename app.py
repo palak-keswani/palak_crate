@@ -9,7 +9,17 @@ import os
 app = Flask(__name__)
 app.secret_key = 'healthapp_secret_key_2024'
 #app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:veersavarkar2!@localhost/healthapp'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///health.db'
+#app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///health.db'
+
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+DB_PATH  = os.path.join(BASE_DIR, 'instance', 'health.db')
+
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + DB_PATH
+
+
+
+
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
